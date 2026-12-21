@@ -61,9 +61,10 @@ func TestRequestAuthenticationChecker_OptionalJwtRuleWithJwtAuthz_Warns(t *testi
 	ap := createAuthzUsingJwtClaims("jwt-authz", "bookinfo")
 
 	checker := RequestAuthenticationChecker{
-		AuthorizationPolicies:  []*security_v1.AuthorizationPolicy{ap},
-		Cluster:                conf.KubernetesConfig.ClusterName,
-		RequestAuthentications: []*security_v1.RequestAuthentication{ra},
+		AuthorizationPolicies:   []*security_v1.AuthorizationPolicy{ap},
+		Cluster:                 conf.KubernetesConfig.ClusterName,
+		RequestAuthentications:  []*security_v1.RequestAuthentication{ra},
+		SupportsJwtRulePresence: true,
 	}
 	vals := checker.Check()
 
@@ -83,6 +84,38 @@ func TestRequestAuthenticationChecker_OptionalJwtRuleWithJwtAuthz_Warns(t *testi
 	assert.True(found, "expected a KIA1118 check on spec/jwtRules[0]")
 }
 
+func TestRequestAuthenticationChecker_JwtPresenceUnsupported_NoWarn(t *testing.T) {
+	conf := config.NewConfig()
+	config.Set(conf)
+	assert := assert.New(t)
+
+	// Pre-1.32 Istio has no jwtRule.presence: KIA1118 must stay silent so we
+	// do not suggest presence: REQUIRED on a mesh that rejects that field.
+	ra := createRequestAuthenticationWithJwtRules("multi-jwt", "bookinfo", []*api_security_v1.JWTRule{
+		createJwtRuleWithPresence("https://issuer-a.com", api_security_v1.JWTRule_OPTIONAL),
+		createJwtRuleWithPresence("https://issuer-b.com", api_security_v1.JWTRule_OPTIONAL),
+	})
+	ap := createAuthzUsingJwtClaims("jwt-authz", "bookinfo")
+
+	checker := RequestAuthenticationChecker{
+		AuthorizationPolicies:   []*security_v1.AuthorizationPolicy{ap},
+		Cluster:                 conf.KubernetesConfig.ClusterName,
+		RequestAuthentications:  []*security_v1.RequestAuthentication{ra},
+		SupportsJwtRulePresence: false,
+	}
+	vals := checker.Check()
+
+	key := models.BuildKey(kubernetes.RequestAuthentications, ra.Name, "bookinfo", conf.KubernetesConfig.ClusterName)
+	validation, ok := vals[key]
+	require.True(t, ok)
+	assert.True(validation.Valid)
+	for _, check := range validation.Checks {
+		assert.NotEqual("KIA1118", check.Code)
+		assert.NotEqual("spec/jwtRules[0]", check.Path)
+		assert.NotEqual("spec/jwtRules[1]", check.Path)
+	}
+}
+
 func TestRequestAuthenticationChecker_DisjointSelectors_NoWarn(t *testing.T) {
 	conf := config.NewConfig()
 	config.Set(conf)
@@ -99,9 +132,10 @@ func TestRequestAuthenticationChecker_DisjointSelectors_NoWarn(t *testing.T) {
 	ap.Spec.Selector = &api_v1beta1.WorkloadSelector{MatchLabels: map[string]string{"app": "reviews"}}
 
 	checker := RequestAuthenticationChecker{
-		AuthorizationPolicies:  []*security_v1.AuthorizationPolicy{ap},
-		Cluster:                conf.KubernetesConfig.ClusterName,
-		RequestAuthentications: []*security_v1.RequestAuthentication{ra},
+		AuthorizationPolicies:   []*security_v1.AuthorizationPolicy{ap},
+		Cluster:                 conf.KubernetesConfig.ClusterName,
+		RequestAuthentications:  []*security_v1.RequestAuthentication{ra},
+		SupportsJwtRulePresence: true,
 	}
 	vals := checker.Check()
 
@@ -126,9 +160,10 @@ func TestRequestAuthenticationChecker_AllRulesRequired_NoWarn(t *testing.T) {
 	ap := createAuthzUsingJwtClaims("jwt-authz", "bookinfo")
 
 	checker := RequestAuthenticationChecker{
-		AuthorizationPolicies:  []*security_v1.AuthorizationPolicy{ap},
-		Cluster:                conf.KubernetesConfig.ClusterName,
-		RequestAuthentications: []*security_v1.RequestAuthentication{ra},
+		AuthorizationPolicies:   []*security_v1.AuthorizationPolicy{ap},
+		Cluster:                 conf.KubernetesConfig.ClusterName,
+		RequestAuthentications:  []*security_v1.RequestAuthentication{ra},
+		SupportsJwtRulePresence: true,
 	}
 	vals := checker.Check()
 
@@ -154,9 +189,10 @@ func TestRequestAuthenticationChecker_SingleJwtRule_NoWarn(t *testing.T) {
 	ap := createAuthzUsingJwtClaims("jwt-authz", "bookinfo")
 
 	checker := RequestAuthenticationChecker{
-		AuthorizationPolicies:  []*security_v1.AuthorizationPolicy{ap},
-		Cluster:                conf.KubernetesConfig.ClusterName,
-		RequestAuthentications: []*security_v1.RequestAuthentication{ra},
+		AuthorizationPolicies:   []*security_v1.AuthorizationPolicy{ap},
+		Cluster:                 conf.KubernetesConfig.ClusterName,
+		RequestAuthentications:  []*security_v1.RequestAuthentication{ra},
+		SupportsJwtRulePresence: true,
 	}
 	vals := checker.Check()
 
@@ -180,9 +216,10 @@ func TestRequestAuthenticationChecker_NoJwtAuthz_NoWarn(t *testing.T) {
 	ap.Namespace = "bookinfo"
 
 	checker := RequestAuthenticationChecker{
-		AuthorizationPolicies:  []*security_v1.AuthorizationPolicy{ap},
-		Cluster:                conf.KubernetesConfig.ClusterName,
-		RequestAuthentications: []*security_v1.RequestAuthentication{ra},
+		AuthorizationPolicies:   []*security_v1.AuthorizationPolicy{ap},
+		Cluster:                 conf.KubernetesConfig.ClusterName,
+		RequestAuthentications:  []*security_v1.RequestAuthentication{ra},
+		SupportsJwtRulePresence: true,
 	}
 	vals := checker.Check()
 
@@ -212,9 +249,10 @@ func TestRequestAuthenticationChecker_ClaimsConditionAuthz_Warns(t *testing.T) {
 	})
 
 	checker := RequestAuthenticationChecker{
-		AuthorizationPolicies:  []*security_v1.AuthorizationPolicy{ap},
-		Cluster:                conf.KubernetesConfig.ClusterName,
-		RequestAuthentications: []*security_v1.RequestAuthentication{ra},
+		AuthorizationPolicies:   []*security_v1.AuthorizationPolicy{ap},
+		Cluster:                 conf.KubernetesConfig.ClusterName,
+		RequestAuthentications:  []*security_v1.RequestAuthentication{ra},
+		SupportsJwtRulePresence: true,
 	}
 	vals := checker.Check()
 
@@ -245,9 +283,10 @@ func TestRequestAuthenticationChecker_TargetRefOnlyAuthz_NoWarn(t *testing.T) {
 	}
 
 	checker := RequestAuthenticationChecker{
-		AuthorizationPolicies:  []*security_v1.AuthorizationPolicy{ap},
-		Cluster:                conf.KubernetesConfig.ClusterName,
-		RequestAuthentications: []*security_v1.RequestAuthentication{ra},
+		AuthorizationPolicies:   []*security_v1.AuthorizationPolicy{ap},
+		Cluster:                 conf.KubernetesConfig.ClusterName,
+		RequestAuthentications:  []*security_v1.RequestAuthentication{ra},
+		SupportsJwtRulePresence: true,
 	}
 	vals := checker.Check()
 
