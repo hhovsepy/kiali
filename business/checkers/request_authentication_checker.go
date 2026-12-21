@@ -21,6 +21,7 @@ type RequestAuthenticationChecker struct {
 	// SupportsJwtRulePresence indicates the cluster's Istio understands
 	// jwtRule.presence (Istio 1.32+). KIA1118 is skipped otherwise: suggesting
 	// presence: REQUIRED on an older mesh would produce config istiod rejects.
+	// TODO: Remove this gate once Istio < 1.32 is no longer supported.
 	SupportsJwtRulePresence bool
 	WorkloadsPerNamespace   map[string]models.Workloads
 }
